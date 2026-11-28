@@ -4,15 +4,15 @@ import java.math.BigDecimal;
 
 public class GradeView {
     private final long enrollmentId;
-    private final long teachingClassId;
+    private final String sectionNo;
     private final String courseName;
     private final BigDecimal score;
     private final boolean recorded;
 
-    public GradeView(long enrollmentId, long teachingClassId, String courseName,
+    public GradeView(long enrollmentId, String sectionNo, String courseName,
                      BigDecimal score, boolean recorded) {
         this.enrollmentId = enrollmentId;
-        this.teachingClassId = teachingClassId;
+        this.sectionNo = sectionNo;
         this.courseName = courseName;
         this.score = score;
         this.recorded = recorded;
@@ -22,7 +22,7 @@ public class GradeView {
     public String toString() {
         String scoreText = recorded && score != null ? score.toString() : "未录入";
         return "选课号=" + enrollmentId
-                + "，教学班号=" + teachingClassId
+                + "，教学班号=" + sectionNo
                 + "，课程=" + courseName
                 + "，成绩=" + scoreText;
     }

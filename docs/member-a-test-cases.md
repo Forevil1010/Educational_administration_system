@@ -1,36 +1,68 @@
 # 成员 A 功能与事务测试记录
 
-## 测试前提
+## 1. 测试前提与当前验证状态
 
-- MySQL 8.x 已启动，双方已按 README 的顺序创建数据表。
-- 已插入学生、选课和教学班测试数据，并正确配置 `db.properties`。
-- 每次涉及容量的测试前，记录该教学班的 `capacity` 和当前“已选”人数。
-- 当前仅完成 Java 编译，尚未连接 MySQL 执行以下用例；实际结果必须根据真实运行填写，不能预先写成通过。
+- 数据库使用 `edu_admin`，先执行 `create_tables.sql` 和 `insert_data.sql`。
+- 成绩查询用例需等待成员 B 创建 `grade(enrollment_id, score, is_recorded)` 并插入有效成绩数据。
+- 每次容量测试前记录教学班的 `capacity` 和当前“已选”人数；测试后恢复容量并清理新增测试数据。
+- 触发器和并发测试只能在隔离测试数据库执行，不能用于生产数据。
+- 2026-11-28：A 模块已执行 `mvn compile`，9 个源文件编译通过；B 的独立 `javac` 编译也通过。
+- 2026-11-28：A、B 命令行入口均已完成启动—显示菜单—退出检查，未出现运行期异常。
+- 2026-11-28：检查时本机 3306、3307 端口均未监听，无法连接 MySQL；下表不能标记为通过，需在 MySQL 启动后据实填写实际结果和证据。
+
+## 2. 测试用例与结果记录
 
 | 编号 | 测试场景 | 测试输入/准备 | 预期结果 | 实际结果 | 是否通过 | 问题修复记录 |
 |---|---|---|---|---|---|---|
-| A01 | 初始化数据核对 | 分别统计 student、enrollment | 两张表均至少有 10 条记录，外键数据有效 | 待执行 | 待执行 | 待记录 |
-| A02 | 正常添加学生 | 添加不存在的学号 S2099001，其他字段合法 | 影响行数为 1，可按学号查到该学生 | 待执行 | 待执行 | 待记录 |
-| A03 | 重复学号添加 | 再次添加 S2099001 | 唯一性约束生效，程序提示错误，表中不增加重复记录 | 待执行 | 待执行 | 待记录 |
-| A04 | 查询不存在的学生 | 查询学号 NOT_EXIST | 显示“未找到该学生”，程序不崩溃 | 待执行 | 待执行 | 待记录 |
-| A05 | 修改学生信息 | 修改 S2099001 的专业和行政班 | 指定记录更新，其他学生不变 | 待执行 | 待执行 | 待记录 |
-| A06 | 删除无选课学生 | 删除未选课的 S2099001 | 删除成功，再次查询为空 | 待执行 | 待执行 | 待记录 |
-| A07 | 删除有关联学生 | 删除已有选课记录的 S2024001 | 外键阻止删除，学生及其选课记录保持完整 | 待执行 | 待执行 | 待记录 |
-| A08 | 正常选课 | 学生存在、教学班存在且有空位，学生此前未选该班 | 提交事务，返回选课号，“已选”人数增加 1 | 待执行 | 待执行 | 待记录 |
-| A09 | 重复选课 | 对 A08 的同一学生和教学班再次选课 | 提示不能重复选课，记录数和“已选”人数不变 | 待执行 | 待执行 | 待记录 |
-| A10 | 名额已满选课 | 准备“已选”人数等于 capacity 的教学班，再让新学生选课 | 提示名额已满并回滚，不产生新记录，人数不变 | 待执行 | 待执行 | 待记录 |
-| A11 | 选课异常回滚 | 使用下方临时触发器强制 INSERT 失败，然后正常选课 | 程序报告数据库错误并执行 rollback，选课记录和人数均不变化 | 待执行 | 待执行 | 待记录 |
-| A12 | 正常退课 | 对一条“已选”记录执行退课 | 状态改为“已退”，选课号保留，“已选”人数减少 1 | 待执行 | 待执行 | 待记录 |
-| A13 | 重复退课 | 对 A12 同一记录再次退课 | 提示没有可退记录，数据不变化 | 待执行 | 待执行 | 待记录 |
-| A14 | 退课后重新选课 | 教学班有空位时重新选择 A12 的教学班 | 原记录恢复“已选”，复用原选课号，不产生重复行 | 待执行 | 待执行 | 待记录 |
-| A15 | 并发抢最后一个名额 | 两个客户端同时让不同学生选择仅剩 1 个名额的教学班 | 一个事务成功，另一个提示名额已满；最终人数不超过 capacity | 待执行 | 待执行 | 待记录 |
+| A01 | 初始化数据核对 | 分别统计 student、enrollment | 两表各 10 条，section_no 外键均有效 | 未执行：MySQL 未启动 | 待实测 | 无 |
+| A02 | 正常添加学生 | 添加不存在的 S2099001，其他字段合法 | 添加成功，可按学号查询 | 未执行：MySQL 未启动 | 待实测 | 无 |
+| A03 | 重复学号添加 | 再次添加 S2099001 | 主键约束阻止，程序给出中文错误提示 | 未执行：MySQL 未启动 | 待实测 | 无 |
+| A04 | 查询不存在的学生 | 查询 NOT_EXIST | 显示“未找到该学生”，程序继续运行 | 未执行：MySQL 未启动 | 待实测 | 无 |
+| A05 | 修改学生信息 | 修改 S2099001 的专业和行政班 | 仅指定记录更新 | 未执行：MySQL 未启动 | 待实测 | 无 |
+| A06 | 删除无选课学生 | 删除 S2099001 | 删除成功，再次查询为空 | 未执行：MySQL 未启动 | 待实测 | 无 |
+| A07 | 删除有关联学生 | 删除已有选课记录的 S2024001 | 外键阻止删除，学生及选课历史完整 | 未执行：MySQL 未启动 | 待实测 | 无 |
+| A08 | 正常选课 | S2024007 选择此前未选且有余量的 SEC2025005 | 提交事务并返回选课号，有效人数加 1 | 未执行：MySQL 未启动 | 待实测 | 无 |
+| A09 | 重复选课 | A08 成功后再次选择 SEC2025005 | 提示不能重复选课，记录数和人数不变 | 未执行：MySQL 未启动 | 待实测 | 无 |
+| A10 | 名额已满选课 | 将 SEC2025001 的容量临时调为当前有效人数，再让未选学生选课 | 提示名额已满，新增记录和人数均不变化 | 未执行：MySQL 未启动 | 待实测 | 无 |
+| A11 | 选课异常回滚 | 创建下方故障触发器后，让此前未选 SEC2025006 的 S2024009 选择该班 | 报告数据库错误并 rollback，不产生选课记录 | 未执行：MySQL 未启动 | 待实测 | 无 |
+| A12 | 正常退课 | S2024001 退出 SEC2025001 | 状态改为“已退”，选课号保留，有效人数减 1 | 未执行：MySQL 未启动 | 待实测 | 无 |
+| A13 | 重复退课 | 对 A12 同一学生和教学班再次退课 | 提示没有可退记录，数据不变化 | 未执行：MySQL 未启动 | 待实测 | 无 |
+| A14 | 退课后重新选课 | S2024001 重新选择 SEC2025001 | 原记录恢复“已选”，复用选课号 1001 | 未执行：MySQL 未启动 | 待实测 | 无 |
+| A15 | 并发抢最后一个名额 | SEC2025010 容量临时设为 1，两个客户端分别用 S2024009、S2024010 同时选课 | 仅一个事务成功，最终有效人数不超过 1 | 未执行：MySQL 未启动 | 待实测 | 无 |
+| A16 | 课表查询 | 查询 S2024001 的课表 | 返回课程名、学期、上课时间、地点，只含“已选”记录 | 未执行：MySQL 未启动 | 待实测 | 无 |
+| A17 | 成绩查询 | B 创建 grade 后查询 S2024001 | 已录入显示分数，未录入显示“未录入” | 阻塞：B 尚未提供 grade | 待实测 | 无 |
 
-## A11 故障注入与清理
+> 测试执行后必须把“未执行”替换为真实输出、查询结果或截图编号；失败时记录原因、修复内容和复测结果。
 
-只在隔离的测试数据库执行。触发器会让测试期间所有新增选课失败，用于验证异常路径和回滚处理。
+## 3. A10 容量准备与恢复
 
 ```sql
-USE educational_administration;
+USE edu_admin;
+
+-- 先记录当前容量，测试后恢复。
+SELECT section_no, capacity
+FROM teaching_section
+WHERE section_no = 'SEC2025001';
+
+UPDATE teaching_section
+SET capacity = (
+    SELECT active_count
+    FROM (
+        SELECT COUNT(*) AS active_count
+        FROM enrollment
+        WHERE section_no = 'SEC2025001' AND status = '已选'
+    ) AS counted
+)
+WHERE section_no = 'SEC2025001';
+
+-- 测试结束后恢复初始容量。
+UPDATE teaching_section SET capacity = 60 WHERE section_no = 'SEC2025001';
+```
+
+## 4. A11 故障注入与清理
+
+```sql
+USE edu_admin;
 
 DELIMITER //
 CREATE TRIGGER test_enrollment_insert_failure
@@ -42,30 +74,40 @@ END//
 DELIMITER ;
 ```
 
-运行一次正常选课并核对失败后，必须立即清理：
+运行一次正常选课并核对失败后，立即清理：
 
 ```sql
 DROP TRIGGER IF EXISTS test_enrollment_insert_failure;
 ```
 
-核对 SQL：
+回滚核对：
 
 ```sql
-SELECT teaching_class_id, status, COUNT(*) AS record_count
+SELECT section_no, status, COUNT(*) AS record_count
 FROM enrollment
-WHERE teaching_class_id = 被测教学班号
-GROUP BY teaching_class_id, status;
+WHERE section_no = 'SEC2025006'
+GROUP BY section_no, status;
 ```
 
-## A15 并发结果核对
+## 5. A15 并发结果核对与恢复
 
 ```sql
-SELECT tc.teaching_class_id, tc.capacity,
+USE edu_admin;
+
+UPDATE teaching_section SET capacity = 1 WHERE section_no = 'SEC2025010';
+
+-- 两个客户端同时选课后执行：
+SELECT ts.section_no, ts.capacity,
        COUNT(CASE WHEN e.status = '已选' THEN 1 END) AS active_count
-FROM teaching_class AS tc
-LEFT JOIN enrollment AS e ON tc.teaching_class_id = e.teaching_class_id
-WHERE tc.teaching_class_id = 被测教学班号
-GROUP BY tc.teaching_class_id, tc.capacity;
+FROM teaching_section AS ts
+LEFT JOIN enrollment AS e ON ts.section_no = e.section_no
+WHERE ts.section_no = 'SEC2025010'
+GROUP BY ts.section_no, ts.capacity;
+
+-- 必须满足 active_count <= capacity；测试后恢复。
+UPDATE teaching_section SET capacity = 60 WHERE section_no = 'SEC2025010';
 ```
 
-应满足 `active_count <= capacity`，并保存两个客户端的实际输出及该查询结果作为测试证据。
+## 6. 测试证据清单
+
+最终报告应附初始化记录数、A08—A15 的数据库输出、并发两个客户端输出、课表与成绩查询结果，以及失败修复前后的对比。代码截图不能替代实际运行证据。

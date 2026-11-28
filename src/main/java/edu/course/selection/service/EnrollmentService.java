@@ -12,7 +12,7 @@ public class EnrollmentService {
     private final StudentDAO studentDAO = new StudentDAO();
     private final EnrollmentDAO enrollmentDAO = new EnrollmentDAO();
 
-    public long enroll(String studentId, long teachingClassId) throws SQLException {
+    public long enroll(String studentId, String sectionNo) throws SQLException {
         try (Connection connection = DBUtil.getConnection()) {
             try {
                 connection.setAutoCommit(false);
@@ -22,25 +22,25 @@ public class EnrollmentService {
                 }
 
                 // 同一教学班的选课先锁定该行，避免并发检查容量后发生超额录取。
-                Integer capacity = enrollmentDAO.lockTeachingClassCapacity(connection, teachingClassId);
+                Integer capacity = enrollmentDAO.lockTeachingSectionCapacity(connection, sectionNo);
                 if (capacity == null) {
                     throw new IllegalStateException("教学班不存在");
                 }
 
                 Enrollment existing = enrollmentDAO.findByStudentAndClassForUpdate(
-                        connection, studentId, teachingClassId);
+                        connection, studentId, sectionNo);
                 if (existing != null && Enrollment.STATUS_ENROLLED.equals(existing.getStatus())) {
                     throw new IllegalStateException("不能重复选择同一教学班");
                 }
 
-                int activeCount = enrollmentDAO.countActiveByTeachingClass(connection, teachingClassId);
+                int activeCount = enrollmentDAO.countActiveByTeachingClass(connection, sectionNo);
                 if (activeCount >= capacity) {
                     throw new IllegalStateException("教学班名额已满，选课失败");
                 }
 
                 long enrollmentId;
                 if (existing == null) {
-                    enrollmentId = enrollmentDAO.insert(connection, studentId, teachingClassId);
+                    enrollmentId = enrollmentDAO.insert(connection, studentId, sectionNo);
                 } else {
                     if (!enrollmentDAO.updateStatus(
                             connection, existing.getEnrollmentId(), Enrollment.STATUS_ENROLLED)) {
@@ -58,17 +58,17 @@ public class EnrollmentService {
         }
     }
 
-    public void drop(String studentId, long teachingClassId) throws SQLException {
+    public void drop(String studentId, String sectionNo) throws SQLException {
         try (Connection connection = DBUtil.getConnection()) {
             try {
                 connection.setAutoCommit(false);
 
-                if (enrollmentDAO.lockTeachingClassCapacity(connection, teachingClassId) == null) {
+                if (enrollmentDAO.lockTeachingSectionCapacity(connection, sectionNo) == null) {
                     throw new IllegalStateException("教学班不存在");
                 }
 
                 Enrollment existing = enrollmentDAO.findByStudentAndClassForUpdate(
-                        connection, studentId, teachingClassId);
+                        connection, studentId, sectionNo);
                 if (existing == null || !Enrollment.STATUS_ENROLLED.equals(existing.getStatus())) {
                     throw new IllegalStateException("没有可退的有效选课记录");
                 }

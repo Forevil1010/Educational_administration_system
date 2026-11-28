@@ -119,15 +119,15 @@ public class Main {
 
     private static void enroll() throws SQLException {
         String studentId = readRequired("学号：");
-        long teachingClassId = readLong("教学班号：");
-        long enrollmentId = ENROLLMENT_SERVICE.enroll(studentId, teachingClassId);
+        String sectionNo = readRequired("教学班号：");
+        long enrollmentId = ENROLLMENT_SERVICE.enroll(studentId, sectionNo);
         System.out.println("选课成功，选课号：" + enrollmentId);
     }
 
     private static void drop() throws SQLException {
         String studentId = readRequired("学号：");
-        long teachingClassId = readLong("教学班号：");
-        ENROLLMENT_SERVICE.drop(studentId, teachingClassId);
+        String sectionNo = readRequired("教学班号：");
+        ENROLLMENT_SERVICE.drop(studentId, sectionNo);
         System.out.println("退课成功。");
     }
 
@@ -183,14 +183,4 @@ public class Main {
         }
     }
 
-    private static long readLong(String prompt) {
-        while (true) {
-            System.out.print(prompt);
-            try {
-                return Long.parseLong(SCANNER.nextLine().trim());
-            } catch (NumberFormatException e) {
-                System.out.println("请输入整数编号。");
-            }
-        }
-    }
 }

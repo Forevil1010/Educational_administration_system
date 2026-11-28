@@ -1,145 +1,131 @@
 # 高校教学管理系统
 
-成员 A 和成员 B 的代码已经放在同一个分支里。教学班表名和主键还没有约定：成员 B 使用 `teaching_section.section_no`，成员 A 的选课表引用 `teaching_class.teaching_class_id`。约定之前，不要把 `sql` 目录里的两段脚本连成一次执行。
+本项目是成员 A（学生与选课）和成员 B（开课与成绩）的数据库课程作业合稿。当前已统一数据库名、教学班主键和 JDBC 接口；成员 A 的代码、SQL、设计及测试文档已按成员 B 现有表结构完成对齐。
 
-## 成员 B：开课
+## 1. 成员分工与当前进度
 
-当前完成可以独立运行和测试的开课功能：教师维护、课程维护、开设教学班、调整教学班。成绩录入、成绩修改、成绩查询和教学班成绩统计依赖学生表、选课表，尚未实现。
+| 成员 | GitHub 账号 | 负责表 | 当前内容 |
+|---|---|---|---|
+| A | Azilea-zy | `student`、`enrollment` | 学生维护、选课与退课事务、课表查询、成绩查询接口、A 的设计与测试文档 |
+| B | Forevil1010 | `teacher`、`course`、`teaching_section`、`grade` | 教师、课程、教学班维护已提供；成绩表、登分事务及成绩统计仍由 B 完成 |
 
-### 环境
+A 不修改 B 的表结构和业务分工，B 不修改 A 的学生、选课表结构。根目录的 `sql/create_tables.sql` 是为了一次性初始化而合在一起的脚本，其中保留了 B 当前的教师、课程、教学班定义，并不表示表的所有权发生变化。
 
-- JDK 8
-- MySQL 8.4
-- MySQL Connector/J 8.4.0
-- 程序形式：Java 命令行
+## 2. 统一技术环境
 
-数据库连接写在 `config/db.properties`。本地默认端口 `3307`，库名 `edu_admin`，用户 `root`，密码 `root`。端口使用 3307，是为了避开本机已经占用的 3306。
+- JDK 17；A 的 Maven 编译目标为 Java 17，B 的命令行代码也可用 JDK 17 编译。
+- Maven 3.9.x（仅 A 模块构建需要）。
+- MySQL 8.4，InnoDB，`utf8mb4`。
+- MySQL Connector/J 8.4.0。
+- 程序形式：Java 命令行，无 Spring、无 Web 前端。
+- 默认数据库：`edu_admin`；默认端口：`3307`。
 
-### 建库
+A 的配置位于 `src/main/resources/db.properties`，B 的配置位于 `config/db.properties`。当前两边均为本地开发配置：用户 `root`、密码 `root`。A 还支持通过 `DB_URL`、`DB_USER`、`DB_PASSWORD` 环境变量覆盖配置。实际使用时应按本机情况修改，不要把真实环境凭据提交到公共仓库。
 
-在 MySQL 8.4 中创建数据库后，在项目根目录执行 `sql/create_tables.sql` 和 `sql/insert_data.sql` 里成员 B 的那一段，以及 `sql/query.sql` 里成员 B 的查询。
-
-```text
-CREATE DATABASE edu_admin DEFAULT CHARACTER SET utf8mb4;
-```
-
-### 编译和运行
-
-将 `mysql-connector-j-8.4.0.jar` 放到 `lib` 目录。在项目根目录执行：
+## 3. 目录说明
 
 ```text
-javac -encoding UTF-8 -cp lib/mysql-connector-j-8.4.0.jar -d out src/util/*.java src/entity/*.java src/dao/*.java src/service/*.java src/Main.java src/test/*.java
-java "-Dfile.encoding=UTF-8" -cp "out;lib/mysql-connector-j-8.4.0.jar" Main
+src/main/java/edu/course/selection/   A：学生、选课 JDBC 与命令行入口
+src/main/resources/db.properties     A：数据库配置
+src/util/                            B：数据库工具
+src/entity/                          B：教师、课程、教学班实体
+src/dao/                             B：B 模块 DAO
+src/service/                         B：B 模块业务逻辑
+src/Main.java                        B：命令行入口
+sql/create_tables.sql                合稿建库、建表脚本（暂不含 grade）
+sql/insert_data.sql                  合稿初始化数据（暂不含成绩）
+sql/query.sql                        双方查询及 A 的嵌套查询
+config/db.properties                 B：数据库配置
+docs/member-a-design.md              A：需求、概念、逻辑、3NF 与事务设计
+docs/member-a-test-cases.md          A：功能、异常、回滚与并发测试记录
+docs/ai-record.md                    A：Prompt、模型错误、修正与效果评价
+docs/full-er.md                      双方完整 E-R 图与关系模式
+pom.xml                              A：Maven 配置
 ```
 
-功能测试：
+## 4. 数据库初始化
 
-```text
-java "-Dfile.encoding=UTF-8" -cp "out;lib/mysql-connector-j-8.4.0.jar" test.IndependentFunctionTest
-```
+> `create_tables.sql` 会删除并重建相关表，只能用于可清空的课程设计数据库。执行前应备份需要保留的数据。
 
-Windows PowerShell 下 classpath 分隔符用分号，`-Dfile.encoding=UTF-8` 需要加引号。源文件在 `src` 下按 `util`、`dao`、`service` 放置，入口是 `src/Main.java`。
+1. 启动 MySQL 8.4，并确认连接端口与双方 `db.properties` 一致。
+2. 在 MySQL 客户端中依次完整执行 `sql/create_tables.sql`、`sql/insert_data.sql`。脚本已包含 `CREATE DATABASE IF NOT EXISTS edu_admin` 和 `USE edu_admin`，不要只截取一段执行。
+3. 初始化后，`teacher` 有 12 条、`course` 有 12 条、`teaching_section` 有 10 条、`student` 有 10 条、`enrollment` 有 10 条数据。
+4. `grade` 由 B 后续单独创建并插入至少 10 条数据；其 `enrollment_id` 必须引用 A 的 `enrollment.enrollment_id`。成绩表就绪前，与成绩有关的查询和测试不能执行。
 
-### 已实现功能
+共同固定的主键与引用关系如下：
 
-- 添加、按教师号或姓名查询、修改职称和所属单位、删除教师。已开设教学班的教师不能删除。
-- 添加、按课程号或课程名查询、修改学分和学时、删除课程。已开设教学班的课程不能删除。
-- 开设教学班。课程和教师必须已存在，容量必须大于 0。
-- 调整教学班的容量、授课教师、上课时间和地点。
-- 删除尚未被其他表引用的教学班。
+- `student.student_id VARCHAR(20)`：学号主键。
+- `teaching_section.section_no VARCHAR(20)`：教学班号主键。
+- `enrollment.enrollment_id BIGINT`：选课号主键，自增。
+- `enrollment(student_id, section_no)` 唯一；选课引用学生和教学班。
+- 目标 `grade.enrollment_id BIGINT`：既是成绩主键，也是引用选课号的外键。
 
-已开课教师或课程被删除时，程序提示外键限制，不产生孤立教学班。查询不到记录时打印空结果，程序不退出。
+## 5. 编译与运行
 
-### 目录
+### 5.1 成员 A：学生与选课
 
-```text
-src/util/DBUtil.java
-src/dao/TeacherDAO.java
-src/dao/CourseDAO.java
-src/dao/TeachingSectionDAO.java
-src/service/TeacherService.java
-src/service/CourseService.java
-src/service/TeachingSectionService.java
-src/Main.java
-sql/create_tables.sql
-sql/insert_data.sql
-sql/query.sql
-```
-
-## 成员 A：学生与选课
-
-### 技术环境
-
-- Java：JDK 17（项目编译目标为 Java 17）
-- 构建工具：Maven 3.9.x
-- 数据库：MySQL 8.x
-- JDBC 驱动：MySQL Connector/J 8.4.0
-- 程序形式：命令行应用，无 Spring、无 Web 前端
-
-### 已实现功能
-
-- 学生添加、按学号查询、查询全部、修改、删除
-- 学生课表查询和成绩查询
-- 选课事务：检查学生与教学班、防重复、容量检查、退课后重新选课、失败回滚
-- 退课事务：检查有效选课记录、更新状态、失败回滚
-- 数据库异常和业务异常的中文提示
-
-### 目录
-
-- `sql/create_tables.sql`：学生、选课建表脚本，与成员 B 的脚本暂存在同一文件
-- `sql/insert_data.sql`：两张表各 10 条测试数据
-- `sql/query.sql`：学生、选课、课表和成绩查询
-- `src/main/java/edu/course/selection`：Java 源码
-- `docs/member-a-design.md`：需求、概念设计、逻辑设计和 3NF 分析
-- `docs/member-a-test-cases.md`：功能与事务测试用例
-- `docs/ai-record.md`：选课事务 Prompt、模型不合理初稿及修正记录
-
-### 与成员 B 的接口
-
-A 只创建 `student` 和 `enrollment`，不创建或修改教师、课程、教学班、成绩表。
-
-成员 A 目前写明的字段如下，尚未和成员 B 的教学班表对齐：
-
-- `student.student_id`：`VARCHAR(20)` 主键
-- `enrollment.enrollment_id`：`BIGINT` 自增主键
-- `enrollment.teaching_class_id`：`BIGINT`，引用 B 的 `teaching_class.teaching_class_id`
-- B 的 `grade.enrollment_id`：`BIGINT`，引用 A 的 `enrollment.enrollment_id`
-
-课表和成绩查询还要求 B 提供 `teaching_class(course_id, capacity)`、`course(course_name)`、`grade(score, is_recorded)`。完整说明见 `docs/member-a-design.md`。
-
-推荐合稿执行顺序：
-
-1. B 创建教师、课程、教学班。
-2. A 执行 `create_tables.sql` 创建学生和选课。
-3. B 创建引用选课的成绩表。
-4. A 插入学生，B 插入教学班，A 再执行 `insert_data.sql` 中的选课数据。
-5. B 插入成绩，双方分别执行查询和测试。
-
-A 的选课测试数据使用教学班号 1—10；如 B 使用其他编号，合稿时统一修改测试数据。
-
-### 配置数据库连接
-
-编辑 `src/main/resources/db.properties`，填写本机 MySQL 用户名和密码。默认连接：
-
-- 数据库：`educational_administration`
-- 用户：`root`
-- 密码：空，运行前必须按本机情况配置
-
-也可通过 `DB_URL`、`DB_USER`、`DB_PASSWORD` 环境变量覆盖，不要把真实密码提交到公共仓库或发给公共大模型。
-
-### 运行
-
-1. 按上述顺序执行双方 SQL，并配置数据库连接。
-2. 在 VSCode 终端运行：
+在项目根目录执行：
 
 ```powershell
 mvn compile
 mvn exec:java
 ```
 
-在 IntelliJ IDEA 中直接打开项目根目录的 `pom.xml`，等待 Maven 依赖加载后运行 `edu.course.selection.Main`，结果与 VSCode 一致。
+也可以在 IntelliJ IDEA 中打开 `pom.xml`，等待依赖加载后运行 `edu.course.selection.Main`。
 
-### 验证状态
+已实现：
 
-- Java 编译：已通过 `mvn compile`。
-- MySQL 功能与事务测试：待安装并启动 MySQL、合入成员 B 的表后执行；测试记录见 `docs/member-a-test-cases.md`。
+- 学生新增、按学号查询、查询全部、修改和删除。
+- 选课事务：检查学生与教学班、防重复、容量检查、退课后重新选课、失败回滚。
+- 退课事务：检查有效记录、保留退课历史、失败回滚。
+- 课表查询：返回课程名、学期、上课时间和地点。
+- 成绩查询：按 B 最终提供的 `grade` 表显示分数或“未录入”。
+
+选课和退课在同一事务内先锁定教学班行，再检查或更新选课。`(student_id, section_no)` 唯一约束是并发情况下的最终防重复防线，不能只用 Java 预查询替代。
+
+### 5.2 成员 B：教师、课程与教学班
+
+将 `mysql-connector-j-8.4.0.jar` 放到 `lib` 目录，在项目根目录执行：
+
+```powershell
+javac -encoding UTF-8 -cp lib/mysql-connector-j-8.4.0.jar -d out src/util/*.java src/entity/*.java src/dao/*.java src/service/*.java src/Main.java src/test/*.java
+java "-Dfile.encoding=UTF-8" -cp "out;lib/mysql-connector-j-8.4.0.jar" Main
+```
+
+功能测试入口：
+
+```powershell
+java "-Dfile.encoding=UTF-8" -cp "out;lib/mysql-connector-j-8.4.0.jar" test.IndependentFunctionTest
+```
+
+当前已提供教师、课程、教学班的增加、查询、修改和删除，以及开设、调整教学班。已开课教师或课程被删除时由外键阻止，避免孤立教学班。成绩录入、修改、查询、统计及相应文档仍由 B 补齐。
+
+Windows PowerShell 的 classpath 分隔符使用分号，`-Dfile.encoding=UTF-8` 需要按上述形式加引号。
+
+## 6. 与成绩模块的接口
+
+A 的成绩查询只依赖以下目标接口，不代替 B 建表：
+
+```text
+grade(
+  enrollment_id BIGINT PRIMARY KEY,
+  score DECIMAL(5,2),
+  is_recorded BOOLEAN,
+  FOREIGN KEY (enrollment_id) REFERENCES enrollment(enrollment_id)
+)
+```
+
+分数范围、空分数与 `is_recorded` 的组合约束、登分和修改成绩事务由 B 最终定义。A 通过 `enrollment_id` 连接成绩，并通过 `section_no`、`course_no` 获取课程名，不在学生或选课表冗余保存成绩和课程名称。
+
+## 7. 查询与测试
+
+`sql/query.sql` 包含学生选课查询、课表查询、嵌套查询以及 B 的统计查询。最后的成绩连接查询需要等待 `grade` 表和成绩数据。
+
+截至 2026-11-28：
+
+- A 的 9 个 Java 源文件已通过 `mvn compile`，Maven 测试生命周期已执行。
+- B 的源码已通过独立 `javac` 编译。
+- A、B 命令行入口均完成“启动—显示菜单—输入 0 退出”检查。
+- 检查时本机 3306、3307 均未监听，且没有可用的 MySQL/Docker 环境，因此未执行数据库功能、事务、并发及统计实测，不能将编译通过写成测试通过。
+
+A 的数据库测试前提、17 项用例、故障注入和恢复 SQL 见 `docs/member-a-test-cases.md`。实测后必须把其中的“待实测”替换为真实结果和证据。

@@ -1,6 +1,12 @@
--- 成员 B：教师、课程、教学班。本段可以单独执行。
--- 成绩表依赖选课记录，等学生表和选课表确定后再创建。
+-- 成员 A、B 共用数据库。成绩表由成员 B 后续单独创建。
+-- 重建脚本先删 A 的选课和学生，再按依赖顺序删除 B 的教学班、课程和教师。
+CREATE DATABASE IF NOT EXISTS edu_admin
+    DEFAULT CHARACTER SET utf8mb4
+    COLLATE utf8mb4_0900_ai_ci;
+USE edu_admin;
 
+DROP TABLE IF EXISTS enrollment;
+DROP TABLE IF EXISTS student;
 DROP TABLE IF EXISTS teaching_section;
 DROP TABLE IF EXISTS course;
 DROP TABLE IF EXISTS teacher;
@@ -16,7 +22,6 @@ CREATE TABLE teacher (
     CONSTRAINT chk_teacher_department CHECK (CHAR_LENGTH(TRIM(department)) > 0)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '教师';
 
--- 按姓名查询教师时使用。
 CREATE INDEX idx_teacher_name ON teacher (teacher_name);
 
 CREATE TABLE course (
@@ -30,7 +35,6 @@ CREATE TABLE course (
     CONSTRAINT chk_course_hours CHECK (class_hours > 0 AND class_hours <= 200)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '课程';
 
--- 按课程名查询时使用。
 CREATE INDEX idx_course_name ON course (course_name);
 
 CREATE TABLE teaching_section (
@@ -50,20 +54,10 @@ CREATE TABLE teaching_section (
     CONSTRAINT chk_section_location CHECK (CHAR_LENGTH(TRIM(location)) > 0)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '教学班';
 
--- 按学期查询教学班时使用。教师号、课程号索引由外键自动建立。
 CREATE INDEX idx_section_semester ON teaching_section (semester);
 
--- 成员 A：学生、选课。
--- 下面这段引用 teaching_class(teaching_class_id)，与上面的 teaching_section(section_no) 还没有对齐。
--- 约定教学班主键之前，不要接着上一段执行。
-
-CREATE DATABASE IF NOT EXISTS educational_administration
-    DEFAULT CHARACTER SET utf8mb4
-    COLLATE utf8mb4_0900_ai_ci;
-
-USE educational_administration;
-
-CREATE TABLE IF NOT EXISTS student (
+-- 成员 A：学生、选课。选课直接引用 B 已定义的 teaching_section(section_no)。
+CREATE TABLE student (
     student_id VARCHAR(20) NOT NULL COMMENT '学号',
     student_name VARCHAR(50) NOT NULL COMMENT '姓名',
     gender VARCHAR(10) NOT NULL DEFAULT '未知' COMMENT '性别',
@@ -71,25 +65,26 @@ CREATE TABLE IF NOT EXISTS student (
     class_name VARCHAR(50) NOT NULL COMMENT '行政班',
     PRIMARY KEY (student_id),
     CONSTRAINT chk_student_gender CHECK (gender IN ('男', '女', '未知'))
-) ENGINE = InnoDB;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '学生';
 
--- 必须先由成员 B 创建 teaching_class，且 teaching_class_id 类型为 BIGINT。
-CREATE TABLE IF NOT EXISTS enrollment (
+CREATE TABLE enrollment (
     enrollment_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '选课号',
     student_id VARCHAR(20) NOT NULL COMMENT '学号',
-    teaching_class_id BIGINT NOT NULL COMMENT '教学班号',
+    section_no VARCHAR(20) NOT NULL COMMENT '教学班号',
     status VARCHAR(10) NOT NULL DEFAULT '已选' COMMENT '选课状态',
     enrolled_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '最近选课时间',
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP COMMENT '状态更新时间',
     PRIMARY KEY (enrollment_id),
-    UNIQUE KEY uk_enrollment_student_class (student_id, teaching_class_id),
-    KEY idx_enrollment_class_status (teaching_class_id, status),
+    UNIQUE KEY uk_enrollment_student_section (student_id, section_no),
+    KEY idx_enrollment_section_status (section_no, status),
     CONSTRAINT fk_enrollment_student
         FOREIGN KEY (student_id) REFERENCES student (student_id)
         ON DELETE RESTRICT ON UPDATE RESTRICT,
-    CONSTRAINT fk_enrollment_teaching_class
-        FOREIGN KEY (teaching_class_id) REFERENCES teaching_class (teaching_class_id)
+    CONSTRAINT fk_enrollment_section
+        FOREIGN KEY (section_no) REFERENCES teaching_section (section_no)
         ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT chk_enrollment_status CHECK (status IN ('已选', '已退'))
-) ENGINE = InnoDB;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '选课';
+
+-- 成员 B 的 grade 应在后续脚本中创建，并以 enrollment_id 引用选课主键。
