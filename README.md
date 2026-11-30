@@ -7,7 +7,7 @@
 | 成员 | GitHub 账号 | 负责表 | 当前内容 |
 |---|---|---|---|
 | A | Azilea-zy | `student`、`enrollment` | 学生维护、选课与退课事务、课表查询、成绩查询接口、A 的设计与测试文档 |
-| B | Forevil1010 | `teacher`、`course`、`teaching_section`、`grade` | 教师、课程、教学班维护已提供；成绩表、登分事务及成绩统计仍由 B 完成 |
+| B | Forevil1010 | `teacher`、`course`、`teaching_section`、`grade` | 教师、课程、教学班维护，登分与修改事务，成绩查询和统计 |
 
 A 不修改 B 的表结构和业务分工，B 不修改 A 的学生、选课表结构。根目录的 `sql/create_tables.sql` 是为了一次性初始化而合在一起的脚本，其中保留了 B 当前的教师、课程、教学班定义，并不表示表的所有权发生变化。
 
@@ -28,16 +28,19 @@ A 的配置位于 `src/main/resources/db.properties`，B 的配置位于 `config
 src/main/java/edu/course/selection/   A：学生、选课 JDBC 与命令行入口
 src/main/resources/db.properties     A：数据库配置
 src/util/                            B：数据库工具
-src/entity/                          B：教师、课程、教学班实体
+src/entity/                          B：教师、课程、教学班、成绩实体
 src/dao/                             B：B 模块 DAO
 src/service/                         B：B 模块业务逻辑
 src/Main.java                        B：命令行入口
-sql/create_tables.sql                合稿建库、建表脚本（暂不含 grade）
-sql/insert_data.sql                  合稿初始化数据（暂不含成绩）
-sql/query.sql                        双方查询及 A 的嵌套查询
+sql/create_tables.sql                合稿建库、建表脚本，含 grade
+sql/insert_data.sql                  合稿初始化数据，含 10 条成绩
+sql/query.sql                        双方查询、嵌套查询和成绩统计
 config/db.properties                 B：数据库配置
 docs/member-a-design.md              A：需求、概念、逻辑、3NF 与事务设计
 docs/member-a-test-cases.md          A：功能、异常、回滚与并发测试记录
+docs/member-b-design.md              B：需求、概念、逻辑、3NF 与成绩约束
+docs/member-b-test-cases.md          B：登分、越界、回滚与统计测试记录
+docs/member-b-ai.md                  B：成绩 SQL 的 Prompt、模型错误与修正
 docs/ai-record.md                    A：Prompt、模型错误、修正与效果评价
 docs/full-er.md                      双方完整 E-R 图与关系模式
 pom.xml                              A：Maven 配置
@@ -49,8 +52,8 @@ pom.xml                              A：Maven 配置
 
 1. 启动 MySQL 8.4，并确认连接端口与双方 `db.properties` 一致。
 2. 在 MySQL 客户端中依次完整执行 `sql/create_tables.sql`、`sql/insert_data.sql`。脚本已包含 `CREATE DATABASE IF NOT EXISTS edu_admin` 和 `USE edu_admin`，不要只截取一段执行。
-3. 初始化后，`teacher` 有 12 条、`course` 有 12 条、`teaching_section` 有 10 条、`student` 有 10 条、`enrollment` 有 10 条数据。
-4. `grade` 由 B 后续单独创建并插入至少 10 条数据；其 `enrollment_id` 必须引用 A 的 `enrollment.enrollment_id`。成绩表就绪前，与成绩有关的查询和测试不能执行。
+3. 初始化后，`teacher` 有 12 条、`course` 有 12 条、`teaching_section` 有 10 条、`student` 有 10 条、`enrollment` 有 12 条、`grade` 有 10 条数据。
+4. 成绩只引用状态为「已选」的选课。`1007` 和 `1010` 是已退记录，没有成绩。`1011`、`1012` 是为了凑满 10 条可登分选课而追加的已选记录。
 
 共同固定的主键与引用关系如下：
 
@@ -58,7 +61,7 @@ pom.xml                              A：Maven 配置
 - `teaching_section.section_no VARCHAR(20)`：教学班号主键。
 - `enrollment.enrollment_id BIGINT`：选课号主键，自增。
 - `enrollment(student_id, section_no)` 唯一；选课引用学生和教学班。
-- 目标 `grade.enrollment_id BIGINT`：既是成绩主键，也是引用选课号的外键。
+- `grade.enrollment_id BIGINT`：既是成绩主键，也是引用选课号的外键。`score DECIMAL(5,2)` 位于 0–100；`is_recorded = 1` 时分数不能为空。
 
 ## 5. 编译与运行
 
@@ -83,7 +86,7 @@ mvn exec:java
 
 选课和退课在同一事务内先锁定教学班行，再检查或更新选课。`(student_id, section_no)` 唯一约束是并发情况下的最终防重复防线，不能只用 Java 预查询替代。
 
-### 5.2 成员 B：教师、课程与教学班
+### 5.2 成员 B：开课与成绩
 
 将 `mysql-connector-j-8.4.0.jar` 放到 `lib` 目录，在项目根目录执行：
 
@@ -98,34 +101,31 @@ java "-Dfile.encoding=UTF-8" -cp "out;lib/mysql-connector-j-8.4.0.jar" Main
 java "-Dfile.encoding=UTF-8" -cp "out;lib/mysql-connector-j-8.4.0.jar" test.IndependentFunctionTest
 ```
 
-当前已提供教师、课程、教学班的增加、查询、修改和删除，以及开设、调整教学班。已开课教师或课程被删除时由外键阻止，避免孤立教学班。成绩录入、修改、查询、统计及相应文档仍由 B 补齐。
+当前已提供教师、课程、教学班的增加、查询、修改和删除，以及开设、调整教学班。新容量不能小于已选人数，已有选课的教学班不能删除。成绩管理可以录入、修改、按教学班查询和统计；未选课、重复登分和越界分数会被拒绝，失败事务会回滚。
 
 Windows PowerShell 的 classpath 分隔符使用分号，`-Dfile.encoding=UTF-8` 需要按上述形式加引号。
 
-## 6. 与成绩模块的接口
-
-A 的成绩查询只依赖以下目标接口，不代替 B 建表：
+## 6. 成绩表
 
 ```text
 grade(
   enrollment_id BIGINT PRIMARY KEY,
-  score DECIMAL(5,2),
-  is_recorded BOOLEAN,
+  score DECIMAL(5,2) NULL,
+  is_recorded BOOLEAN NOT NULL,
   FOREIGN KEY (enrollment_id) REFERENCES enrollment(enrollment_id)
 )
 ```
 
-分数范围、空分数与 `is_recorded` 的组合约束、登分和修改成绩事务由 B 最终定义。A 通过 `enrollment_id` 连接成绩，并通过 `section_no`、`course_no` 获取课程名，不在学生或选课表冗余保存成绩和课程名称。
+`score` 为空或位于 0–100。`is_recorded = 0` 时分数必须为空，`is_recorded = 1` 时分数必须有值。登分只接受状态为「已选」的选课，修改只更新已有成绩行。A 通过 `enrollment_id` 连接成绩，并通过 `section_no`、`course_no` 获取课程名。
 
 ## 7. 查询与测试
 
-`sql/query.sql` 包含学生选课查询、课表查询、嵌套查询以及 B 的统计查询。最后的成绩连接查询需要等待 `grade` 表和成绩数据。
+`sql/query.sql` 包含学生选课查询、课表查询、嵌套查询、教学班统计和成绩统计。第 12–14 条是成绩分组、不及格学生嵌套查询，以及学生、选课、教学班、课程、成绩的连接查询。预期结果写在 SQL 注释和 `docs/member-b-design.md` 中。
 
-截至 2026-11-28：
+截至 2026-11-30：
 
 - A 的 9 个 Java 源文件已通过 `mvn compile`，Maven 测试生命周期已执行。
 - B 的源码已通过独立 `javac` 编译。
 - A、B 命令行入口均完成“启动—显示菜单—输入 0 退出”检查。
-- 检查时本机 3306、3307 均未监听，且没有可用的 MySQL/Docker 环境，因此未执行数据库功能、事务、并发及统计实测，不能将编译通过写成测试通过。
-
-A 的数据库测试前提、17 项用例、故障注入和恢复 SQL 见 `docs/member-a-test-cases.md`。实测后必须把其中的“待实测”替换为真实结果和证据。
+- B 已在 MySQL 8.4、`edu_admin`、端口 3307 上完成数据库测试：成绩模块 16 项通过，开课模块 29 项通过。记录见 `docs/member-b-test-cases.md`。
+- A 的 A01–A17 仍是待实测。初始化数据现在是选课 12 条、成绩 10 条，A01 里「选课 10 条」的预期需要在实测时修改。记录见 `docs/member-a-test-cases.md`。

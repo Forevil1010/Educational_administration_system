@@ -1,4 +1,4 @@
--- 成员 A、B 共用 edu_admin。除最后的成绩查询外，其余查询不依赖 grade 表。
+-- 成员 A、B 共用 edu_admin。第 11–14 条查询依赖 grade 表。
 USE edu_admin;
 
 -- 成员 B：教师、课程、教学班查询。
@@ -84,7 +84,9 @@ WHERE s.student_id IN (
 )
 ORDER BY s.student_id;
 
--- 11. 学生成绩：需成员 B 创建 grade 表后执行；不创建或修改该表。
+-- 11. 学生成绩：S2024001 有两条已选且已录入记录。
+-- 预期：1001 / SEC2025001 / 数据库系统 / 85.00；
+--       1011 / SEC2025010 / 微观经济学 / 67.00。
 SELECT e.enrollment_id, e.section_no, c.course_name,
        g.score, g.is_recorded
 FROM enrollment AS e
@@ -93,3 +95,42 @@ JOIN course AS c ON ts.course_no = c.course_no
 LEFT JOIN grade AS g ON e.enrollment_id = g.enrollment_id
 WHERE e.student_id = 'S2024001' AND e.status = '已选'
 ORDER BY e.enrollment_id;
+
+-- 成员 B：成绩统计。不及格指已录入且分数低于 60。
+-- 12. 分组统计：各教学班的已选人数、已录入人数、平均分和不及格人数。
+-- 预期节选：SEC2025001 为 2、2、71.50、1；SEC2025003 为 2、2、67.75、1；SEC2025004 为 1、1、45.00、1。
+SELECT e.section_no,
+       COUNT(*) AS enrolled_count,
+       SUM(CASE WHEN g.is_recorded = 1 THEN 1 ELSE 0 END) AS recorded_count,
+       ROUND(AVG(CASE WHEN g.is_recorded = 1 THEN g.score END), 2) AS average_score,
+       SUM(CASE WHEN g.is_recorded = 1 AND g.score < 60 THEN 1 ELSE 0 END) AS fail_count
+FROM enrollment AS e
+LEFT JOIN grade AS g ON e.enrollment_id = g.enrollment_id
+WHERE e.status = '已选'
+GROUP BY e.section_no
+HAVING COUNT(*) >= 1
+ORDER BY e.section_no;
+
+-- 13. 嵌套查询：至少有一门已录入成绩低于 60 的学生。
+-- 预期：S2024002 李华、S2024005 刘洋。
+SELECT s.student_id, s.student_name, s.major
+FROM student AS s
+WHERE s.student_id IN (
+    SELECT e.student_id
+    FROM enrollment AS e
+    JOIN grade AS g ON e.enrollment_id = g.enrollment_id
+    WHERE g.is_recorded = 1 AND g.score < 60 AND e.status = '已选'
+)
+ORDER BY s.student_id;
+
+-- 14. 四表连接：SEC2025001 的已选学生、课程和成绩。未录入时分数为空。
+-- 预期：S2024001 陈明 85.00；S2024002 李华 58.00。课程名均为数据库系统。
+SELECT e.enrollment_id, s.student_id, s.student_name,
+       c.course_name, g.score, g.is_recorded
+FROM enrollment AS e
+JOIN student AS s ON e.student_id = s.student_id
+JOIN teaching_section AS ts ON e.section_no = ts.section_no
+JOIN course AS c ON ts.course_no = c.course_no
+LEFT JOIN grade AS g ON e.enrollment_id = g.enrollment_id
+WHERE e.section_no = 'SEC2025001' AND e.status = '已选'
+ORDER BY s.student_id;

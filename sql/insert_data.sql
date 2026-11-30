@@ -1,7 +1,7 @@
 -- 成员 A、B 的初始化数据。执行前必须先运行 create_tables.sql。
--- 若 B 已创建 grade，请先由 B 的脚本清理成绩，再执行本脚本。
 USE edu_admin;
 
+DELETE FROM grade;
 DELETE FROM enrollment;
 DELETE FROM student;
 DELETE FROM teaching_section;
@@ -71,4 +71,19 @@ INSERT INTO enrollment (enrollment_id, student_id, section_no, status) VALUES
 (1007, 'S2024007', 'SEC2025006', '已退'),
 (1008, 'S2024008', 'SEC2025007', '已选'),
 (1009, 'S2024009', 'SEC2025008', '已选'),
-(1010, 'S2024010', 'SEC2025009', '已退');
+(1010, 'S2024010', 'SEC2025009', '已退'),
+-- 成员 B 追加两条已选记录，使可登分的选课达到 10 条。1007、1010 为已退，不登分。
+(1011, 'S2024001', 'SEC2025010', '已选'),
+(1012, 'S2024002', 'SEC2025003', '已选');
+
+INSERT INTO grade (enrollment_id, score, is_recorded) VALUES
+(1001, 85.00, 1),
+(1002, 58.00, 1),
+(1003, 90.00, 1),
+(1004, 76.00, 1),
+(1005, 45.00, 1),
+(1006, 88.00, 1),
+(1008, 92.00, 1),
+(1009, 73.00, 1),
+(1011, 67.00, 1),
+(1012, 59.50, 1);

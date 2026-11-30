@@ -1,8 +1,11 @@
 import entity.Course;
+import entity.GradeEntry;
+import entity.SectionGradeSummary;
 import entity.Teacher;
 import entity.TeachingSection;
 import service.BusinessException;
 import service.CourseService;
+import service.GradeService;
 import service.TeacherService;
 import service.TeachingSectionService;
 
@@ -14,6 +17,7 @@ public class Main {
     private final TeacherService teacherService = new TeacherService();
     private final CourseService courseService = new CourseService();
     private final TeachingSectionService sectionService = new TeachingSectionService();
+    private final GradeService gradeService = new GradeService();
     private final Scanner scanner = new Scanner(System.in);
 
     public static void main(String[] args) {
@@ -23,10 +27,11 @@ public class Main {
     private void run() {
         while (true) {
             System.out.println();
-            System.out.println("高校教学管理系统 — 开课");
+            System.out.println("高校教学管理系统 — 开课与成绩");
             System.out.println("1. 教师管理");
             System.out.println("2. 课程管理");
             System.out.println("3. 教学班管理");
+            System.out.println("4. 成绩管理");
             System.out.println("0. 退出");
             String choice = readLine("请选择：");
             if ("1".equals(choice)) {
@@ -35,6 +40,8 @@ public class Main {
                 manageCourses();
             } else if ("3".equals(choice)) {
                 manageSections();
+            } else if ("4".equals(choice)) {
+                manageGrades();
             } else if ("0".equals(choice)) {
                 System.out.println("已退出。");
                 return;
@@ -168,6 +175,69 @@ public class Main {
         }
     }
 
+    private void manageGrades() {
+        while (true) {
+            System.out.println();
+            System.out.println("成绩管理");
+            System.out.println("1. 录入成绩");
+            System.out.println("2. 修改成绩");
+            System.out.println("3. 按教学班查询成绩");
+            System.out.println("4. 教学班成绩统计");
+            System.out.println("0. 返回");
+            String choice = readLine("请选择：");
+            try {
+                if ("1".equals(choice)) {
+                    int rows = gradeService.record(readLong("选课号："), readDecimal("分数："));
+                    System.out.println("录入成功，影响行数：" + rows);
+                } else if ("2".equals(choice)) {
+                    int rows = gradeService.update(readLong("选课号："), readDecimal("新分数："));
+                    System.out.println("修改成功，影响行数：" + rows);
+                } else if ("3".equals(choice)) {
+                    printGrades(gradeService.findBySection(readLine("教学班号：")));
+                } else if ("4".equals(choice)) {
+                    printSummary(gradeService.summarize(readLine("教学班号：")));
+                } else if ("0".equals(choice)) {
+                    return;
+                } else {
+                    System.out.println("无效选项。");
+                }
+            } catch (BusinessException ex) {
+                System.out.println(ex.getMessage());
+            }
+        }
+    }
+
+    private void printGrades(List<GradeEntry> entries) {
+        if (entries.isEmpty()) {
+            System.out.println("该教学班没有已选学生。");
+            return;
+        }
+        for (GradeEntry entry : entries) {
+            String scoreText = entry.isRecorded() && entry.getScore() != null
+                    ? entry.getScore().toString() : "未录入";
+            System.out.println(entry.getEnrollmentId() + "  " + entry.getStudentId()
+                    + "  " + entry.getStudentName() + "  " + entry.getCourseName()
+                    + "  " + scoreText);
+        }
+    }
+
+    private void printSummary(SectionGradeSummary summary) {
+        String average = summary.getAverageScore() == null ? "无" : summary.getAverageScore().toString();
+        System.out.println(summary.getSectionNo()
+                + "  已选" + summary.getEnrolledCount()
+                + "  已录入" + summary.getRecordedCount()
+                + "  平均分" + average
+                + "  不及格" + summary.getFailCount());
+        if (summary.getFailures().isEmpty()) {
+            System.out.println("没有不及格学生。");
+            return;
+        }
+        for (GradeEntry entry : summary.getFailures()) {
+            System.out.println(entry.getStudentId() + "  " + entry.getStudentName()
+                    + "  " + entry.getScore());
+        }
+    }
+
     private void printTeacher(Teacher teacher) {
         if (teacher == null) {
             System.out.println("未查询到教师。");
@@ -231,6 +301,15 @@ public class Main {
     private String readLine(String prompt) {
         System.out.print(prompt);
         return scanner.nextLine();
+    }
+
+    private long readLong(String prompt) throws BusinessException {
+        String text = readLine(prompt).trim();
+        try {
+            return Long.parseLong(text);
+        } catch (NumberFormatException ex) {
+            throw new BusinessException("请输入整数。");
+        }
     }
 
     private int readInt(String prompt) throws BusinessException {
