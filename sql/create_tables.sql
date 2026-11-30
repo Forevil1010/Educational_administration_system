@@ -1,10 +1,11 @@
--- 成员 A、B 共用数据库。成绩表由成员 B 后续单独创建。
--- 重建脚本先删 A 的选课和学生，再按依赖顺序删除 B 的教学班、课程和教师。
+-- 成员 A、B 共用数据库。成绩表由成员 B 创建，并引用选课主键。
+-- 重建时先删成绩，再删选课和学生，然后删除教学班、课程和教师。
 CREATE DATABASE IF NOT EXISTS edu_admin
     DEFAULT CHARACTER SET utf8mb4
     COLLATE utf8mb4_0900_ai_ci;
 USE edu_admin;
 
+DROP TABLE IF EXISTS grade;
 DROP TABLE IF EXISTS enrollment;
 DROP TABLE IF EXISTS student;
 DROP TABLE IF EXISTS teaching_section;
@@ -87,4 +88,18 @@ CREATE TABLE enrollment (
     CONSTRAINT chk_enrollment_status CHECK (status IN ('已选', '已退'))
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '选课';
 
--- 成员 B 的 grade 应在后续脚本中创建，并以 enrollment_id 引用选课主键。
+-- 成员 B：一条选课最多一条成绩。未录入不建行；已录入则分数必须在 0–100。
+CREATE TABLE grade (
+    enrollment_id BIGINT       NOT NULL COMMENT '选课号',
+    score         DECIMAL(5,2) NULL COMMENT '分数，未录入时为空',
+    is_recorded   BOOLEAN      NOT NULL DEFAULT 0 COMMENT '是否已录入',
+    PRIMARY KEY (enrollment_id),
+    CONSTRAINT fk_grade_enrollment
+        FOREIGN KEY (enrollment_id) REFERENCES enrollment (enrollment_id)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT chk_grade_score CHECK (score IS NULL OR (score >= 0 AND score <= 100)),
+    CONSTRAINT chk_grade_recorded CHECK (
+        (is_recorded = 0 AND score IS NULL)
+        OR (is_recorded = 1 AND score IS NOT NULL)
+    )
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '成绩';

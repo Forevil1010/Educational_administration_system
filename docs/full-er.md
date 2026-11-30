@@ -2,7 +2,7 @@
 
 ## 1. 实体与联系图
 
-本图统一成员 A、B 的六实体目标模型。`teacher`、`course`、`teaching_section` 的当前定义来自成员 B；`student`、`enrollment` 由成员 A 创建；`grade` 是双方约定的目标接口，仍待成员 B 提供最终 DDL 和数据，当前建表脚本没有创建它。
+本图统一成员 A、B 的六实体模型。`teacher`、`course`、`teaching_section`、`grade` 由成员 B 创建；`student`、`enrollment` 由成员 A 创建。成绩表已经写入共用建表脚本。
 
 ```mermaid
 erDiagram
@@ -71,7 +71,7 @@ erDiagram
 | 教学班—选课 | 1:N | 教学班可以没有被选记录；每条选课必须且只能对应一个教学班 |
 | 选课—成绩 | 1:0..1 | 一条选课最多产生一条成绩；成绩不能脱离已存在的选课单独出现 |
 
-“选课—成绩”联系表达的是目标约束：未选课不能登分。当前成绩表尚未提供，因此该联系仍需用 B 的最终建表脚本和测试落实。
+“选课—成绩”联系已由 `grade.enrollment_id` 主键兼外键落实：未选课不能登分，一条选课最多一条成绩。
 
 ## 3. 关系模式与责任边界
 
@@ -82,7 +82,7 @@ erDiagram
 - `TEACHING_SECTION(section_no PK, course_no FK, teacher_no FK, semester, capacity, class_time, location)`——成员 B。
 - `STUDENT(student_id PK, student_name, gender, major, class_name)`——成员 A。
 - `ENROLLMENT(enrollment_id PK, student_id FK, section_no FK, status, enrolled_at, updated_at)`——成员 A。
-- `GRADE(enrollment_id PK/FK, score, is_recorded)`——成员 B，待最终实现。
+- `GRADE(enrollment_id PK/FK, score, is_recorded)`——成员 B。`score` 为 `DECIMAL(5,2)`，取值 0–100 或为空；`is_recorded = 1` 时分数必须有值。
 
 外键对应关系：
 
@@ -98,7 +98,7 @@ erDiagram
 
 - 选课上的 `(student_id, section_no)` 唯一约束防止重复记录；`status` 区分“已选”和“已退”，退课不物理删除联系。
 - 教学班容量保存在 `TEACHING_SECTION`，有效人数由 `ENROLLMENT` 中“已选”记录统计。A 的选课事务锁定教学班行后检查容量，避免并发超额。
-- 成绩只挂在已有选课上；分数范围、`is_recorded` 与空分数的组合规则由 B 在最终 DDL 和登分事务中给出。
+- 成绩只挂在状态为「已选」的选课上。分数必须位于 0–100；未录入不建成绩行。`is_recorded = 0` 时分数为空，`is_recorded = 1` 时分数不能为空。
 - 课程名、教师姓名、容量和成绩均不重复存入 `ENROLLMENT`，避免多份副本造成更新、插入和删除异常。
 
-A 的两张表及其 3NF、依赖保持和事务分析见 `docs/member-a-design.md`；B 四张表的 3NF、成绩约束及统计设计应由 B 的文档补充。
+A 的两张表及其 3NF、依赖保持和事务分析见 `docs/member-a-design.md`。B 四张表的 3NF、成绩约束及统计设计见 `docs/member-b-design.md`。

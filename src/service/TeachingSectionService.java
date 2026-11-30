@@ -46,7 +46,10 @@ public class TeachingSectionService {
         String newLocation = TeacherService.requireText(location, "上课地点");
         TeacherService.checkLength(newTime, 50, "上课时间");
         TeacherService.checkLength(newLocation, 50, "上课地点");
-        // 新容量不能小于已选人数，要等选课表完成后补充。
+        int enrolled = countEnrolled(no);
+        if (newCapacity < enrolled) {
+            throw new BusinessException("新容量不能小于已选人数：" + enrolled);
+        }
         existing.setTeacherNo(newTeacherNo);
         existing.setCapacity(newCapacity);
         existing.setClassTime(newTime);
@@ -99,7 +102,7 @@ public class TeachingSectionService {
             return rows;
         } catch (SQLException ex) {
             if (SqlExceptions.isReferencedRow(ex)) {
-                throw new BusinessException("该教学班已有关联记录，不能删除：" + no);
+                throw new BusinessException("该教学班已有选课记录，不能删除：" + no);
             }
             throw new BusinessException("删除教学班失败：" + ex.getMessage());
         }
@@ -141,6 +144,14 @@ public class TeachingSectionService {
             }
         } catch (SQLException ex) {
             throw new BusinessException("查询课程失败：" + ex.getMessage());
+        }
+    }
+
+    private int countEnrolled(String sectionNo) throws BusinessException {
+        try {
+            return sectionDAO.countEnrolled(sectionNo);
+        } catch (SQLException ex) {
+            throw new BusinessException("查询已选人数失败：" + ex.getMessage());
         }
     }
 

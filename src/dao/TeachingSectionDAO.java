@@ -48,6 +48,18 @@ public class TeachingSectionDAO {
         }
     }
 
+    public int countEnrolled(String sectionNo) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM enrollment WHERE section_no = ? AND status = '已选'";
+        try (Connection connection = DBUtil.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, sectionNo);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                resultSet.next();
+                return resultSet.getInt(1);
+            }
+        }
+    }
+
     public int deleteByNo(String sectionNo) throws SQLException {
         String sql = "DELETE FROM teaching_section WHERE section_no = ?";
         try (Connection connection = DBUtil.getConnection();

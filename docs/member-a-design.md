@@ -162,7 +162,7 @@ erDiagram
 |---|---|---|
 | teaching_section | section_no VARCHAR(20)、course_no、semester、capacity、class_time、location | 选课外键、容量检查和课表查询 |
 | course | course_no、course_name | 课表和成绩查询显示课程名 |
-| grade（待 B 提供） | enrollment_id BIGINT、score DECIMAL(5,2)、is_recorded BOOLEAN | 学生成绩查询 |
+| grade | enrollment_id BIGINT、score DECIMAL(5,2)、is_recorded BOOLEAN | 学生成绩查询 |
 
 A 当前不读取或修改教师数据。B 的 `grade.enrollment_id` 必须引用 A 的 `enrollment.enrollment_id`。如果 B 调整上述字段名、类型或约束，双方必须同步修改连接查询、测试数据和文档，不能单方面变更。
 
