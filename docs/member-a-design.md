@@ -142,7 +142,7 @@ erDiagram
 2. 外键保证选课必须引用已存在的学生和教学班。
 3. 唯一键 `uk_enrollment_student_section(student_id, section_no)` 从数据库层阻止重复记录。
 4. `CHECK` 限制性别和选课状态的取值。
-5. 选课事务使用 `SELECT capacity ... FOR UPDATE` 锁定教学班行，再统计 `status = '已选'` 的人数。对同一教学班的并发选课按相同锁顺序串行完成容量检查与写入。
+5. 选课事务使用 `SELECT capacity ... FOR UPDATE` 锁定教学班行，再用 `SELECT COUNT(*) ... FOR UPDATE` 以当前读统计 `status = '已选'` 的人数。只锁定教学班行而用普通查询统计，会在等待行锁期间沿用过旧快照，导致并发超额；当前读保证看到前一个事务已提交的选课。对同一教学班的并发选课按相同锁顺序串行完成容量检查与写入。
 6. 重新选课恢复原“已退”记录，避免插入第二条相同 `(student_id, section_no)` 记录。
 7. 选退课均关闭自动提交，成功时 `commit`，SQL 异常或业务异常时 `rollback`；回滚异常作为 suppressed exception 保留，避免覆盖原始错误。
 8. 重复选课、名额已满、无有效选课可退等情况给出中文业务提示；数据库约束作为最终防线，而不是只依赖预先查询。

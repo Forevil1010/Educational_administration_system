@@ -43,6 +43,7 @@ docs/member-b-test-cases.md          B：登分、越界、回滚与统计测试
 docs/member-b-ai.md                  B：成绩 SQL 的 Prompt、模型错误与修正
 docs/ai-record.md                    A：Prompt、模型错误、修正与效果评价
 docs/full-er.md                      双方完整 E-R 图与关系模式
+docs/final-report.md                 合稿总结报告与测试汇总
 pom.xml                              A：Maven 配置
 ```
 
@@ -84,7 +85,7 @@ mvn exec:java
 - 课表查询：返回课程名、学期、上课时间和地点。
 - 成绩查询：按 B 最终提供的 `grade` 表显示分数或“未录入”。
 
-选课和退课在同一事务内先锁定教学班行，再检查或更新选课。`(student_id, section_no)` 唯一约束是并发情况下的最终防重复防线，不能只用 Java 预查询替代。
+选课和退课在同一事务内先锁定教学班行，再用当前读统计“已选”人数，避免等待行锁期间沿用过旧快照。`(student_id, section_no)` 唯一约束是并发情况下的最终防重复防线，不能只用 Java 预查询替代。
 
 ### 5.2 成员 B：开课与成绩
 
@@ -124,8 +125,10 @@ grade(
 
 截至 2026-11-30：
 
-- A 的 9 个 Java 源文件已通过 `mvn compile`，Maven 测试生命周期已执行。
-- B 的源码已通过独立 `javac` 编译。
-- A、B 命令行入口均完成“启动—显示菜单—输入 0 退出”检查。
-- B 已在 MySQL 8.4、`edu_admin`、端口 3307 上完成数据库测试：成绩模块 16 项通过，开课模块 29 项通过。记录见 `docs/member-b-test-cases.md`。
-- A 的 A01–A17 仍是待实测。初始化数据现在是选课 12 条、成绩 10 条，A01 里「选课 10 条」的预期需要在实测时修改。记录见 `docs/member-a-test-cases.md`。
+- 双方源码均已编译通过：A 用 `mvn compile`，B 用独立 `javac`。
+- 已在 MySQL 8.4.0、`edu_admin`、端口 3307 上完成数据库测试。
+- B 的模块：开课测试 29 项、成绩测试 16 项全部通过，记录见 `docs/member-b-test-cases.md`。
+- A 的模块：A01—A17 共 17 项全部通过，记录见 `docs/member-a-test-cases.md`。其中 A15 并发用例首次执行暴露了容量检查的快照读缺陷，已改为当前读并复测通过。
+- `sql/query.sql` 全部 14 条查询已执行，结果与双方测试记录一致。
+- 修复 A 的容量统计后已重新执行 B 的 29+16 项测试，仍全部通过。
+- 运行截图待补，建议清单见 `docs/member-a-test-cases.md` 第 8 节和成员 B 的测试文档。

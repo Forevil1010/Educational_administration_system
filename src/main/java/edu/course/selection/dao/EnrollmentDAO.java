@@ -47,8 +47,10 @@ public class EnrollmentDAO {
     }
 
     public int countActiveByTeachingClass(Connection connection, String sectionNo) throws SQLException {
+        // 必须使用当前读：事务内先前的普通查询已经建立了可重复读快照，
+        // 若这里用快照读，等待教学班行锁之后仍会看到加锁前的旧人数，导致并发超额。
         String sql = "SELECT COUNT(*) AS active_count FROM enrollment "
-                + "WHERE section_no = ? AND status = ?";
+                + "WHERE section_no = ? AND status = ? FOR UPDATE";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, sectionNo);
             statement.setString(2, Enrollment.STATUS_ENROLLED);
