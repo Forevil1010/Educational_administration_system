@@ -1,6 +1,9 @@
--- 成员 B：教师、课程、教学班各不少于 10 条。先删教学班，再删课程和教师。
--- 本段可以单独执行。
+-- 成员 A、B 的初始化数据。执行前必须先运行 create_tables.sql。
+-- 若 B 已创建 grade，请先由 B 的脚本清理成绩，再执行本脚本。
+USE edu_admin;
 
+DELETE FROM enrollment;
+DELETE FROM student;
 DELETE FROM teaching_section;
 DELETE FROM course;
 DELETE FROM teacher;
@@ -45,11 +48,7 @@ INSERT INTO teaching_section (section_no, course_no, teacher_no, semester, capac
 ('SEC2025009', 'PH1001', 'T2023009', '2025-2026-1', 70, '周四1-2节', '教5-501'),
 ('SEC2025010', 'EC1001', 'T2023011', '2025-2026-1', 60, '周五3-4节', '教6-601');
 
--- 成员 A：学生和选课测试数据。
--- 选课使用教学班号 1—10，与成员 B 的 section_no 还没有对齐。约定之前不要接着上一段执行。
-
-USE educational_administration;
-
+-- 成员 A：10 名学生、10 条选课记录；姓名均为虚构测试数据。
 INSERT INTO student (student_id, student_name, gender, major, class_name) VALUES
 ('S2024001', '陈明', '男', '计算机科学与技术', '计科2401'),
 ('S2024002', '李华', '女', '计算机科学与技术', '计科2401'),
@@ -62,15 +61,14 @@ INSERT INTO student (student_id, student_name, gender, major, class_name) VALUES
 ('S2024009', '吴磊', '男', '软件工程', '软工2402'),
 ('S2024010', '郑雪', '女', '软件工程', '软工2402');
 
--- 请在成员 B 已插入教学班号 1—10 的教学班后执行；所有姓名均为虚构测试数据。
-INSERT INTO enrollment (enrollment_id, student_id, teaching_class_id, status) VALUES
-(1001, 'S2024001', 1, '已选'),
-(1002, 'S2024002', 1, '已选'),
-(1003, 'S2024003', 2, '已选'),
-(1004, 'S2024004', 3, '已选'),
-(1005, 'S2024005', 4, '已选'),
-(1006, 'S2024006', 5, '已选'),
-(1007, 'S2024007', 6, '已退'),
-(1008, 'S2024008', 7, '已选'),
-(1009, 'S2024009', 8, '已选'),
-(1010, 'S2024010', 9, '已退');
+INSERT INTO enrollment (enrollment_id, student_id, section_no, status) VALUES
+(1001, 'S2024001', 'SEC2025001', '已选'),
+(1002, 'S2024002', 'SEC2025001', '已选'),
+(1003, 'S2024003', 'SEC2025002', '已选'),
+(1004, 'S2024004', 'SEC2025003', '已选'),
+(1005, 'S2024005', 'SEC2025004', '已选'),
+(1006, 'S2024006', 'SEC2025005', '已选'),
+(1007, 'S2024007', 'SEC2025006', '已退'),
+(1008, 'S2024008', 'SEC2025007', '已选'),
+(1009, 'S2024009', 'SEC2025008', '已选'),
+(1010, 'S2024010', 'SEC2025009', '已退');

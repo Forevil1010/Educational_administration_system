@@ -15,10 +15,10 @@ import java.util.List;
 
 public class EnrollmentDAO {
 
-    public Integer lockTeachingClassCapacity(Connection connection, long teachingClassId) throws SQLException {
-        String sql = "SELECT capacity FROM teaching_class WHERE teaching_class_id = ? FOR UPDATE";
+    public Integer lockTeachingSectionCapacity(Connection connection, String sectionNo) throws SQLException {
+        String sql = "SELECT capacity FROM teaching_section WHERE section_no = ? FOR UPDATE";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setLong(1, teachingClassId);
+            statement.setString(1, sectionNo);
             try (ResultSet resultSet = statement.executeQuery()) {
                 return resultSet.next() ? resultSet.getInt("capacity") : null;
             }
@@ -26,12 +26,12 @@ public class EnrollmentDAO {
     }
 
     public Enrollment findByStudentAndClassForUpdate(Connection connection, String studentId,
-                                                    long teachingClassId) throws SQLException {
-        String sql = "SELECT enrollment_id, student_id, teaching_class_id, status "
-                + "FROM enrollment WHERE student_id = ? AND teaching_class_id = ? FOR UPDATE";
+                                                     String sectionNo) throws SQLException {
+        String sql = "SELECT enrollment_id, student_id, section_no, status "
+                + "FROM enrollment WHERE student_id = ? AND section_no = ? FOR UPDATE";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, studentId);
-            statement.setLong(2, teachingClassId);
+            statement.setString(2, sectionNo);
             try (ResultSet resultSet = statement.executeQuery()) {
                 if (!resultSet.next()) {
                     return null;
@@ -39,18 +39,18 @@ public class EnrollmentDAO {
                 return new Enrollment(
                         resultSet.getLong("enrollment_id"),
                         resultSet.getString("student_id"),
-                        resultSet.getLong("teaching_class_id"),
+                        resultSet.getString("section_no"),
                         resultSet.getString("status")
                 );
             }
         }
     }
 
-    public int countActiveByTeachingClass(Connection connection, long teachingClassId) throws SQLException {
+    public int countActiveByTeachingClass(Connection connection, String sectionNo) throws SQLException {
         String sql = "SELECT COUNT(*) AS active_count FROM enrollment "
-                + "WHERE teaching_class_id = ? AND status = ?";
+                + "WHERE section_no = ? AND status = ?";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setLong(1, teachingClassId);
+            statement.setString(1, sectionNo);
             statement.setString(2, Enrollment.STATUS_ENROLLED);
             try (ResultSet resultSet = statement.executeQuery()) {
                 resultSet.next();
@@ -59,11 +59,11 @@ public class EnrollmentDAO {
         }
     }
 
-    public long insert(Connection connection, String studentId, long teachingClassId) throws SQLException {
-        String sql = "INSERT INTO enrollment (student_id, teaching_class_id, status) VALUES (?, ?, ?)";
+    public long insert(Connection connection, String studentId, String sectionNo) throws SQLException {
+        String sql = "INSERT INTO enrollment (student_id, section_no, status) VALUES (?, ?, ?)";
         try (PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             statement.setString(1, studentId);
-            statement.setLong(2, teachingClassId);
+            statement.setString(2, sectionNo);
             statement.setString(3, Enrollment.STATUS_ENROLLED);
             statement.executeUpdate();
             try (ResultSet keys = statement.getGeneratedKeys()) {
@@ -88,11 +88,13 @@ public class EnrollmentDAO {
     }
 
     public List<CourseSelectionView> findScheduleByStudent(String studentId) throws SQLException {
-        String sql = "SELECT e.enrollment_id, e.teaching_class_id, c.course_name, e.status, e.enrolled_at "
+        String sql = "SELECT e.enrollment_id, e.section_no, c.course_name, "
+                + "ts.semester, ts.class_time, ts.location, e.status, e.enrolled_at "
                 + "FROM enrollment e "
-                + "JOIN teaching_class tc ON e.teaching_class_id = tc.teaching_class_id "
-                + "JOIN course c ON tc.course_id = c.course_id "
-                + "WHERE e.student_id = ? AND e.status = ? ORDER BY e.enrollment_id";
+                + "JOIN teaching_section ts ON e.section_no = ts.section_no "
+                + "JOIN course c ON ts.course_no = c.course_no "
+                + "WHERE e.student_id = ? AND e.status = ? "
+                + "ORDER BY ts.semester, ts.class_time, e.enrollment_id";
         List<CourseSelectionView> selections = new ArrayList<>();
         try (Connection connection = DBUtil.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -102,8 +104,11 @@ public class EnrollmentDAO {
                 while (resultSet.next()) {
                     selections.add(new CourseSelectionView(
                             resultSet.getLong("enrollment_id"),
-                            resultSet.getLong("teaching_class_id"),
+                            resultSet.getString("section_no"),
                             resultSet.getString("course_name"),
+                            resultSet.getString("semester"),
+                            resultSet.getString("class_time"),
+                            resultSet.getString("location"),
                             resultSet.getString("status"),
                             resultSet.getTimestamp("enrolled_at")
                     ));
@@ -114,10 +119,10 @@ public class EnrollmentDAO {
     }
 
     public List<GradeView> findGradesByStudent(String studentId) throws SQLException {
-        String sql = "SELECT e.enrollment_id, e.teaching_class_id, c.course_name, g.score, g.is_recorded "
+        String sql = "SELECT e.enrollment_id, e.section_no, c.course_name, g.score, g.is_recorded "
                 + "FROM enrollment e "
-                + "JOIN teaching_class tc ON e.teaching_class_id = tc.teaching_class_id "
-                + "JOIN course c ON tc.course_id = c.course_id "
+                + "JOIN teaching_section ts ON e.section_no = ts.section_no "
+                + "JOIN course c ON ts.course_no = c.course_no "
                 + "LEFT JOIN grade g ON e.enrollment_id = g.enrollment_id "
                 + "WHERE e.student_id = ? AND e.status = ? ORDER BY e.enrollment_id";
         List<GradeView> grades = new ArrayList<>();
@@ -129,7 +134,7 @@ public class EnrollmentDAO {
                 while (resultSet.next()) {
                     grades.add(new GradeView(
                             resultSet.getLong("enrollment_id"),
-                            resultSet.getLong("teaching_class_id"),
+                            resultSet.getString("section_no"),
                             resultSet.getString("course_name"),
                             resultSet.getBigDecimal("score"),
                             resultSet.getBoolean("is_recorded")

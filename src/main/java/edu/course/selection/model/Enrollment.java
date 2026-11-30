@@ -6,13 +6,13 @@ public class Enrollment {
 
     private long enrollmentId;
     private String studentId;
-    private long teachingClassId;
+    private String sectionNo;
     private String status;
 
-    public Enrollment(long enrollmentId, String studentId, long teachingClassId, String status) {
+    public Enrollment(long enrollmentId, String studentId, String sectionNo, String status) {
         this.enrollmentId = enrollmentId;
         this.studentId = studentId;
-        this.teachingClassId = teachingClassId;
+        this.sectionNo = sectionNo;
         this.status = status;
     }
 
@@ -24,8 +24,8 @@ public class Enrollment {
         return studentId;
     }
 
-    public long getTeachingClassId() {
-        return teachingClassId;
+    public String getSectionNo() {
+        return sectionNo;
     }
 
     public String getStatus() {
